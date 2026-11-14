@@ -130,3 +130,55 @@ def build_ladder(
         "rows": rows,
     }
 
+
+
+def annotate_with_kalshi(ladder: dict, snapshot, now: dt.datetime, stale_seconds: float) -> dict:
+    """Add Kalshi asks, edges and buy signals to a ladder built by ``build_ladder``.
+
+    ``snapshot`` is a ``kalshi.Snapshot`` for this ladder's deadline (or None). A row
+    signals "yes" when Kalshi's Yes ask is at or below the model's "buy Yes at <=" price
+    (likewise for No). Stale snapshots show prices but never signals.
+    """
+    rows = ladder.get("rows", [])
+    for r in rows:
+        r.update(kalshi_yes_ask=None, kalshi_no_ask=None, edge_yes=None, edge_no=None,
+                 signal=None)
+    if snapshot is None:
+        ladder["kalshi"] = {"status": "pending"}
+        return ladder
+
+    age = (now - snapshot.fetched_at).total_seconds()
+    status = snapshot.status
+    if status == "ok" and age > stale_seconds:
+        status = "stale"
+    ladder["kalshi"] = {
+        "status": status,
+        "event_ticker": snapshot.event_ticker,
+        "fetched_at": snapshot.fetched_at,
+        "age_seconds": round(age, 1),
+        "message": snapshot.message,
+        "matched_strikes": 0,
+    }
+    if snapshot.status != "ok":
+        return ladder
+
+    matched = 0
+    for r in rows:
+        q = snapshot.quotes.get(round(r["strike"], 2))
+        if q is None:
+            continue
+        matched += 1
+        r["kalshi_yes_ask"], r["kalshi_no_ask"] = q.yes_ask, q.no_ask
+        if q.yes_ask is not None:
+            r["edge_yes"] = round(r["p_above"] * 100 - q.yes_ask, 1)
+        if q.no_ask is not None:
+            r["edge_no"] = round(r["p_below"] * 100 - q.no_ask, 1)
+        if status == "ok":
+            if q.yes_ask is not None and r["max_yes_cents"] is not None \
+                    and q.yes_ask <= r["max_yes_cents"]:
+                r["signal"] = "yes"
+            elif q.no_ask is not None and r["max_no_cents"] is not None \
+                    and q.no_ask <= r["max_no_cents"]:
+                r["signal"] = "no"
+    ladder["kalshi"]["matched_strikes"] = matched
+    return ladder

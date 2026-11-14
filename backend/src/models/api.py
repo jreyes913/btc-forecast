@@ -94,12 +94,27 @@ class LadderRow(BaseModel):
     max_no_cents: float | None
     bands: list[str]
     is_current: bool
+    # Kalshi (when enabled and a market exists for this deadline); prices in cents
+    kalshi_yes_ask: float | None = None
+    kalshi_no_ask: float | None = None
+    edge_yes: float | None = None
+    edge_no: float | None = None
+    signal: str | None = None  # "yes" / "no" when the ask is at or below "buy at <="
 
 
 class LadderRanges(BaseModel):
     p68: list[float]
     p95: list[float]
     median: float
+
+
+class KalshiStatus(BaseModel):
+    status: str  # off / pending / ok / stale / no_market / error
+    event_ticker: str | None = None
+    fetched_at: datetime | None = None
+    age_seconds: float | None = None
+    message: str | None = None
+    matched_strikes: int = 0
 
 
 class LadderResponse(BaseModel):
@@ -115,3 +130,4 @@ class LadderResponse(BaseModel):
     horizon_minutes: int | None = None
     ranges: LadderRanges | None
     rows: list[LadderRow]
+    kalshi: KalshiStatus

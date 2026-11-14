@@ -140,6 +140,20 @@ export interface LadderRow {
   max_no_cents: number | null;
   bands: string[];
   is_current: boolean;
+  kalshi_yes_ask?: number | null;
+  kalshi_no_ask?: number | null;
+  edge_yes?: number | null;
+  edge_no?: number | null;
+  signal?: "yes" | "no" | null;
+}
+
+export interface KalshiStatus {
+  status: "off" | "pending" | "ok" | "stale" | "no_market" | "error";
+  event_ticker?: string | null;
+  fetched_at?: string | null;
+  age_seconds?: number | null;
+  message?: string | null;
+  matched_strikes?: number;
 }
 
 export interface LadderResponse {
@@ -155,4 +169,5 @@ export interface LadderResponse {
   horizon_minutes: number | null;
   ranges: { p68: [number, number]; p95: [number, number]; median: number } | null;
   rows: LadderRow[];
+  kalshi?: KalshiStatus;
 }

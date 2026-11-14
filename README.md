@@ -23,6 +23,21 @@ The page is laid out for trading Kalshi's hourly BTC price markets.
 
    The table is anchored on the **live** price and uses the minutes remaining until the
    deadline, so a move since the cone's origin is already priced in.
+
+   **Live Kalshi prices (read-only, no API key):**
+   - **Where they come from:** the table pulls Kalshi's public market data for the hourly
+     BTC markets (series `KXBTCD`) every 15 s.
+   - **Kalshi Yes / Kalshi No columns:** the current asks, shown beside your buy-at-or-below
+     prices.
+   - **BUY YES +n / BUY NO +n badges:** a strike gets one when Kalshi's ask is at or below
+     your price. The number is the gap in points.
+   - **Read-only:** the dashboard never sees your account or places orders.
+   - **Status line:** shows `no market listed for this hour yet` when Kalshi hasn't opened
+     that deadline, and marks prices `stale` after 60 s without an update; no badges then.
+   - **Settlement and fees:** Kalshi settles on CF Benchmarks' averaged index, not Coinbase,
+     and its asks are before fees. The 10-point margin is meant to cover both.
+   - **Turning it off:** start the backend with `KALSHI_ENABLED=0`. The rest of the
+     dashboard is unaffected, and so is a Kalshi outage.
 2. **What the model is saying.** Plain-English cards: volatility vs normal for the time of
    day, how much of the risk is the whole crypto market, no directional call, and model health.
 3. **Charts.** Candles with the cone and the live bar, and volatility vs its typical level.

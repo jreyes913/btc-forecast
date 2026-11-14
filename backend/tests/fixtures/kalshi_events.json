@@ -1,0 +1,26 @@
+{
+ "events": [
+  {
+   "event_ticker": "KXBTCD-26NOV1322",
+   "series_ticker": "KXBTCD",
+   "title": "BTC price on Nov 13, 2026 at 10pm EST?",
+   "sub_title": "On Nov 13, 2026 at 10pm EST",
+   "strike_date": "2026-11-14T03:00:00Z"
+  },
+  {
+   "event_ticker": "KXBTCD-26NOV1417",
+   "series_ticker": "KXBTCD",
+   "title": "BTC price on Nov 14, 2026 at 5pm EST?",
+   "sub_title": "On Nov 14, 2026 at 5pm EST",
+   "strike_date": "2026-11-14T22:00:00Z"
+  },
+  {
+   "event_ticker": "KXBTCD-26NOV2017",
+   "series_ticker": "KXBTCD",
+   "title": "BTC price on Nov 20, 2026 at 5pm EST?",
+   "sub_title": "On Nov 20, 2026 at 5pm EST",
+   "strike_date": "2026-11-20T22:00:00Z"
+  }
+ ],
+ "cursor": ""
+}

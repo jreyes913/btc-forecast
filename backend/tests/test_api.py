@@ -138,3 +138,17 @@ def test_ladder_503_when_empty():
     store = CandleStore(dd.connect(":memory:"))
     with TestClient(create_app(store=store, start_worker=False)) as c:
         assert c.get("/ladder").status_code == 503
+
+
+def test_ladder_reports_kalshi_off_when_disabled(client):
+    client.app.state.kalshi = None
+    body = client.get("/ladder").json()
+    assert body["kalshi"]["status"] == "off"
+
+
+def test_ladder_reports_kalshi_pending_before_first_poll(client):
+    from src.services.kalshi import KalshiPoller
+
+    client.app.state.kalshi = KalshiPoller()  # never polled: no network in tests
+    body = client.get("/ladder").json()
+    assert body["kalshi"]["status"] == "pending"

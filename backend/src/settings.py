@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -62,3 +63,12 @@ FORECAST_LOG_RETENTION = dt.timedelta(days=90)
 # Worker cadence: how often to check for new/late bars, and to refresh the forming bar
 SYNC_EVERY_SECONDS = 15
 LIVE_POLL_SECONDS = 10
+
+# Kalshi read-only market data (public endpoints, no API key). Shows Kalshi's asks next to
+# the strike table's "buy at or below" prices. Set KALSHI_ENABLED=0 to switch it off.
+KALSHI_ENABLED = os.environ.get("KALSHI_ENABLED", "1").strip().lower() not in ("0", "false", "no")
+KALSHI_BASE_URL = "https://external-api.kalshi.com/trade-api/v2"
+KALSHI_SERIES = "KXBTCD"  # hourly "BTC price at <time> ET" markets
+KALSHI_POLL_SECONDS = 15
+KALSHI_EVENTS_REFRESH_SECONDS = 60
+KALSHI_STALE_SECONDS = 60
