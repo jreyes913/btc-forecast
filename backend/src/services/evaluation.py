@@ -16,9 +16,10 @@ from src.services.quant import (
     InsufficientDataError,
     build_return_panel,
     fit_and_forecast,
+    seasonal_profile_from_closes,
 )
 from src.services.scoring import REFERENCE_MODEL, ForecastLog, ForecastRecord
-from src.services.seasonality import SeasonalProfile, estimate_profile
+from src.services.seasonality import SeasonalProfile
 from src.settings import (
     FACTOR_PRODUCTS,
     FIT_WINDOW,
@@ -106,7 +107,7 @@ def profile_before(store: CandleStore, day_start: pd.Timestamp) -> SeasonalProfi
     )
     if closes.empty:
         return SeasonalProfile.flat(PRODUCTS, SEASON_BUCKET_MINUTES)
-    return estimate_profile(build_return_panel(closes), SEASON_BUCKET_MINUTES)
+    return seasonal_profile_from_closes(closes, SEASON_BUCKET_MINUTES)
 
 
 class Replayer:

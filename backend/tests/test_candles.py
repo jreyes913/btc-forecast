@@ -89,15 +89,48 @@ def test_head_backfills_in_bounded_chunks_until_window_is_full(store):
     assert times.is_unique and times.diff().dropna().eq(pd.Timedelta(minutes=1)).all()
 
 
-def test_head_stops_when_no_older_data_exists(store):
+def test_head_walks_past_missing_history_and_then_stops(store):
+    # A recent listing: nothing exists before 10:00. The backfill keeps stepping back
+    # through the empty window (bounded calls) and then stops for good.
     listed = dt.datetime(2026, 11, 12, 10, 0, tzinfo=dt.UTC)
     client = FakeClient(listed_since=listed)
     w = worker(store, client)
     store.upsert(bars("BTC-USD", listed, "2026-11-12 11:59Z"))
-    w.sync_head("BTC-USD", NOW)
+    span_days = HEAD_REQUESTS_PER_SYNC * MAX_BARS_PER_REQUEST / 1440
+    max_calls = int(STORE_WINDOW.days / span_days) + 2
+    for _ in range(max_calls + 5):
+        w.sync_head("BTC-USD", NOW)
+    assert len(client.calls) <= max_calls
     n_calls = len(client.calls)
     w.sync_head("BTC-USD", NOW)
-    assert len(client.calls) == n_calls
+    assert len(client.calls) == n_calls  # done
+
+
+class GapClient(FakeClient):
+    """Returns nothing for one stretch (an exchange outage), data elsewhere."""
+
+    def __init__(self, gap_start, gap_end):
+        super().__init__()
+        self.gap = (gap_start, gap_end)
+
+    def fetch_minute_candles(self, product, start, end):
+        self.calls.append((product, start, end))
+        if start >= self.gap[0] and end <= self.gap[1]:
+            return bars(product, end, end).iloc[0:0]
+        return bars(product, start, end)
+
+
+def test_one_empty_chunk_does_not_stop_the_backfill(store):
+    span = HEAD_REQUESTS_PER_SYNC * MAX_BARS_PER_REQUEST * MIN
+    first = dt.datetime(2026, 11, 12, 11, 0, tzinfo=dt.UTC)
+    store.upsert(bars("BTC-USD", first, "2026-11-12 11:59Z"))
+    # The chunk just before the stored history is empty; older data exists.
+    client = GapClient(first - span - MIN, first)
+    w = worker(store, client)
+    for _ in range(20):
+        w.sync_head("BTC-USD", NOW)
+    oldest = store.first_time("BTC-USD")
+    assert oldest == dt.datetime(2026, 11, 12, 12, 0, tzinfo=dt.UTC) - STORE_WINDOW
 
 
 def test_up_to_date_products_make_no_request(store):
@@ -191,3 +224,9 @@ def test_client_gives_up_after_max_retries(monkeypatch):
     start = dt.datetime(2026, 11, 12, 11, 0, tzinfo=dt.UTC)
     with pytest.raises(rq.HTTPError):
         client.fetch_minute_candles("BTC-USD", start, start)
+
+
+def test_coverage_reports_first_last_and_count(store):
+    store.upsert(bars("BTC-USD", "2026-11-12 11:00Z", "2026-11-12 11:04Z"))
+    cov = store.coverage(["BTC-USD", "ETH-USD"]).set_index("product")
+    assert list(cov.index) == ["BTC-USD"] and int(cov.loc["BTC-USD", "bars"]) == 5

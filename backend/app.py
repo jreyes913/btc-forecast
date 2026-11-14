@@ -76,6 +76,7 @@ def forecast_to_response(res: ForecastResult) -> dict:
             "resid_converged": res.resid_converged,
             "factor_converged": res.factor_converged,
             "seasonality_active": res.seasonality_active,
+            "seasonality_by_series": res.seasonality_by_series,
             "fit_window_hours": res.fit_window_hours,
             "cone_model": res.cone_model,
         },
@@ -92,6 +93,21 @@ def forecast_to_response(res: ForecastResult) -> dict:
         ],
         "forecast": points,
     }
+
+
+def history_coverage(store: CandleStore) -> list[dict]:
+    """How much candle history is stored per coin (the time-of-day profile needs 7 days)."""
+    cov = store.coverage(PRODUCTS).set_index("product")
+    out = []
+    for p in PRODUCTS:
+        if p in cov.index:
+            first, last = cov.loc[p, "first"], cov.loc[p, "last"]
+            days = (last - first) / pd.Timedelta(days=1)
+            out.append({"product": p, "days": round(float(days), 2),
+                        "bars": int(cov.loc[p, "bars"]), "first": first, "last": last})
+        else:
+            out.append({"product": p, "days": 0.0, "bars": 0, "first": None, "last": None})
+    return out
 
 
 def create_app(store: CandleStore | None = None, start_worker: bool = True) -> FastAPI:
@@ -150,7 +166,9 @@ def create_app(store: CandleStore | None = None, start_worker: bool = True) -> F
             res = app.state.cache.get(horizon)
         except (LookupError, InsufficientDataError) as err:
             raise HTTPException(status_code=503, detail=f"Model not ready: {err}") from err
-        return forecast_to_response(res)
+        body = forecast_to_response(res)
+        body["diagnostics"]["history"] = history_coverage(app.state.store)
+        return body
 
     @app.get("/live", response_model=LiveResponse)
     def get_live():

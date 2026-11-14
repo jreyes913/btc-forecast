@@ -45,6 +45,8 @@ export interface Diagnostics {
   seasonality_active: boolean;
   fit_window_hours: number;
   cone_model: "factor" | "ensemble";
+  seasonality_by_series?: Record<string, boolean>;
+  history?: { product: string; days: number; bars: number; first: string | null; last: string | null }[];
 }
 
 export interface ForecastResponse {

@@ -26,9 +26,10 @@ from src.services.quant import (
     ForecastResult,
     build_return_panel,
     fit_and_forecast,
+    seasonal_profile_from_closes,
 )
 from src.services.scoring import combine_quantiles
-from src.services.seasonality import SeasonalProfile, estimate_profile
+from src.services.seasonality import SeasonalProfile
 from src.settings import (
     CONE_MODEL,
     FIT_WINDOW,
@@ -100,7 +101,7 @@ class ForecastCache:
                 self.products, since=(now - STORE_WINDOW).to_pydatetime()
             )
             self._profile = (
-                estimate_profile(build_return_panel(closes), SEASON_BUCKET_MINUTES)
+                seasonal_profile_from_closes(closes, SEASON_BUCKET_MINUTES)
                 if not closes.empty
                 else SeasonalProfile.flat(self.products, SEASON_BUCKET_MINUTES)
             )

@@ -26,6 +26,8 @@ class SeasonalProfile:
     tod: dict[str, np.ndarray]
     weekend: dict[str, float]
     active: bool
+    # Which series have an estimated (non-flat) profile; empty means "same as active".
+    active_by_series: dict[str, bool] = dc.field(default_factory=dict)
 
     @classmethod
     def flat(cls, columns, bucket_minutes: int = 15) -> SeasonalProfile:

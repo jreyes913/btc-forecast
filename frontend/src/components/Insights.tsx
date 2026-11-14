@@ -31,6 +31,23 @@ function volatilityCard(f: ForecastResponse) {
   );
 }
 
+function seasonalityText(d: ForecastResponse["diagnostics"]): string {
+  const history = d.history ?? [];
+  const short = history.filter((h) => h.days < 7);
+  const coin = (p: string) => p.replace("-USD", "");
+  if (d.seasonality_active && short.length === 0) {
+    const minDays = history.length ? Math.min(...history.map((h) => h.days)) : 0;
+    return `Adjusting for time of day (${Math.floor(minDays)}+ days of history for all coins).`;
+  }
+  if (short.length) {
+    const list = short.map((h) => `${coin(h.product)} ${h.days.toFixed(1)}d`).join(", ");
+    return d.seasonality_active
+      ? `Adjusting BTC for time of day. Short history for ${list}, so those coins aren't adjusted yet (needs 7 days; backfill is ongoing).`
+      : `Time-of-day adjustment is off: short history for ${list} (needs 7 days; backfill is ongoing).`;
+  }
+  return "Time-of-day adjustment is off until 7 days of history are stored.";
+}
+
 export function Insights({ forecast }: { forecast: ForecastResponse | null }) {
   return (
     <section style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: "0.6rem" }}>
@@ -68,9 +85,7 @@ export function Insights({ forecast }: { forecast: ForecastResponse | null }) {
                     latest data, so treat the probabilities with extra caution.
                   </>
                 )}{" "}
-                {d.seasonality_active
-                  ? "Adjusting for time of day."
-                  : "Time-of-day adjustment is off until 7 days of history are stored."}{" "}
+                {seasonalityText(d)}{" "}
                 Probabilities come from{" "}
                 {d.cone_model === "ensemble" ? "an average of 3 models" : "the factor model"}.
               </Card>

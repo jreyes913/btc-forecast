@@ -38,6 +38,9 @@ def test_forecast_shape(client):
     assert len(body["forecast"]) == 16  # anchor point + 15 steps
     assert set(body["metrics"]["pca_loadings"]) == set(PRODUCTS[1:])
     assert body["diagnostics"]["resid_converged"]
+    history = {h["product"]: h for h in body["diagnostics"]["history"]}
+    assert set(history) == set(PRODUCTS) and history["BTC-USD"]["bars"] == 72 * 60
+    assert set(body["diagnostics"]["seasonality_by_series"]) == set(PRODUCTS)
     last = body["forecast"][-1]
     assert last["p025"] < last["p16"] < last["p50"] < last["p84"] < last["p975"]
 

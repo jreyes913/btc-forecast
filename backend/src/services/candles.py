@@ -106,6 +106,15 @@ class CandleStore:
     def first_time(self, product: str) -> dt.datetime | None:
         return self._scalar_time("min", product)
 
+    def coverage(self, products: Iterable[str]) -> pd.DataFrame:
+        """First bar, last bar and bar count per product (for health diagnostics)."""
+        with self.lock:
+            return self.con.execute(
+                "SELECT product, min(time) AS first, max(time) AS last, count(*) AS bars "
+                "FROM candles WHERE list_contains(?, product) GROUP BY product",
+                [list(products)],
+            ).df()
+
     def read_candles(self, product: str, since: dt.datetime | None = None) -> pd.DataFrame:
         query = "SELECT time, open, high, low, close, volume FROM candles WHERE product = ?"
         params: list = [product]
@@ -210,6 +219,7 @@ class CandleWorker:
         self.store_window = store_window
         self.initial_window = initial_window
         self._head_done: set[str] = set()
+        self._head_cursor: dict[str, dt.datetime] = {}
         self._last_checkpoint = dt.datetime.now(dt.UTC)
 
     def sync_tail(self, product: str, now: dt.datetime) -> int:
@@ -229,24 +239,33 @@ class CandleWorker:
         return len(df)
 
     def sync_head(self, product: str, now: dt.datetime) -> int:
-        """Extend history backwards towards ``store_window``, a bounded chunk per call."""
+        """Extend history backwards towards ``store_window``, a bounded chunk per call.
+
+        A cursor walks back one chunk per call whether or not the chunk had data, so a
+        single empty response (an exchange outage, a quiet stretch) can't stop the
+        backfill early. It finishes once the cursor reaches the start of the window.
+        """
         if product in self._head_done:
             return 0
         first = self.store.first_time(product)
-        window_start = floor_minute(now) - self.store_window
         if first is None:
             return 0
-        if first <= window_start + ONE_MIN:
+        window_start = floor_minute(now) - self.store_window
+        cursor = min(first, self._head_cursor.get(product, first))
+        if cursor <= window_start + ONE_MIN:
             self._head_done.add(product)
             return 0
-        end = first - ONE_MIN
+        end = cursor - ONE_MIN
         start = max(
             window_start, end - (HEAD_REQUESTS_PER_SYNC * MAX_BARS_PER_REQUEST - 1) * ONE_MIN
         )
         df = self.client.fetch_minute_candles(product, start, end)
-        if df.empty:
-            # Nothing older exists (e.g. a recent listing); stop asking.
+        self._head_cursor[product] = start
+        if start <= window_start:
             self._head_done.add(product)
+        if df.empty:
+            log.info("No %s candles between %s and %s; continuing further back", product,
+                     start, end)
             return 0
         self.store.upsert(df)
         return len(df)

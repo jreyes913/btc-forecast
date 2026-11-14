@@ -47,3 +47,17 @@ def test_flat_below_minimum_history():
     assert not prof.active
     assert np.all(prof.scale_at("A", r.index) == 1.0)
     assert not SeasonalProfile.flat(["A"]).active
+
+
+def test_one_short_series_does_not_switch_off_the_others():
+    from src.services.quant import seasonal_profile_from_closes
+
+    r, _ = seasonal_returns(days=14)
+    prices = np.exp(r["A"].cumsum() / 1e4) * 100
+    closes = pd.DataFrame({"A": prices, "B": prices.where(prices.index > prices.index[-1]
+                                                           - pd.Timedelta(days=3))})
+    prof = seasonal_profile_from_closes(closes, 15)
+    assert prof.active_by_series == {"A": True, "B": False}
+    assert not prof.active  # not every series is adjusted...
+    assert prof.tod["A"].std() > 0.05  # ...but A still gets its own real profile
+    assert np.all(prof.tod["B"] == 1.0)

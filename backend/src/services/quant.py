@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from src.services.garch import GarchXFit, fit_garch_x, simulate_fhs
-from src.services.seasonality import SeasonalProfile
+from src.services.seasonality import SeasonalProfile, estimate_profile
 from src.settings import MAX_FFILL_MINUTES, N_SIMULATIONS
 
 BPS = 1e4
@@ -61,6 +61,30 @@ def build_range_panel(high: pd.DataFrame, low: pd.DataFrame, index: pd.Index) ->
     """
     rv = PARKINSON * (np.log(high / low) * BPS) ** 2
     return rv.reindex(index).fillna(0.0).clip(lower=0.0)
+
+
+def seasonal_profile_from_closes(closes: pd.DataFrame, bucket_minutes: int) -> SeasonalProfile:
+    """Time-of-day profile for each column, each estimated from its OWN history.
+
+    Estimating them jointly would only use minutes where every series has data, so one
+    coin with a short history would switch the adjustment off for all of them.
+    """
+    tod, weekend, active = {}, {}, {}
+    for col in closes.columns:
+        series = closes[[col]].dropna()
+        p = (
+            estimate_profile(build_return_panel(series), bucket_minutes)
+            if len(series) > 1
+            else SeasonalProfile.flat([col], bucket_minutes)
+        )
+        tod[col], weekend[col], active[col] = p.tod[col], p.weekend[col], p.active
+    return SeasonalProfile(
+        bucket_minutes=bucket_minutes,
+        tod=tod,
+        weekend=weekend,
+        active=bool(active) and all(active.values()),
+        active_by_series=active,
+    )
 
 
 @dc.dataclass(frozen=True)
@@ -132,7 +156,7 @@ class ForecastResult:
     factor_garch_params: dict[str, float]
     resid_converged: bool
     factor_converged: bool
-    seasonality_active: bool
+    seasonality_active: bool  # the target's own profile is estimated (not flat)
     # Share of the horizon-H cumulative return variance explained by the factor
     factor_variance_share: float
     # Conditional volatility history (bps per minute): total, idiosyncratic, and the
@@ -148,6 +172,8 @@ class ForecastResult:
     # Optional extra quantiles of the same simulated paths, (horizon, len(extra_levels)),
     # e.g. a fine grid for CRPS in research backtests. None unless requested.
     cum_q_extra: np.ndarray | None = None
+    # Per-series: does each coin have an estimated time-of-day profile?
+    seasonality_by_series: dict[str, bool] = dc.field(default_factory=dict)
 
 
 def _split_panel(
@@ -259,7 +285,9 @@ def fit_and_forecast(
         factor_garch_params=report(factor_fit),
         resid_converged=resid_fit.converged,
         factor_converged=factor_fit.converged,
-        seasonality_active=profile.active,
+        seasonality_active=profile.active_by_series.get(target, profile.active),
+        seasonality_by_series=dict(profile.active_by_series)
+        or {c: profile.active for c in cols},
         factor_variance_share=float(cum_factor[:, -1].var() / cum[:, -1].var()),
         historical_volatility=hist,
         cum_return_quantiles=cum_q,

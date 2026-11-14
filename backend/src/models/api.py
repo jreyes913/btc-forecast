@@ -41,6 +41,14 @@ class Metrics(BaseModel):
     factor_garch_params: dict[str, float]
 
 
+class HistoryItem(BaseModel):
+    product: str
+    days: float
+    bars: int
+    first: datetime | None
+    last: datetime | None
+
+
 class Diagnostics(BaseModel):
     n_obs: int
     last_bar_time: datetime
@@ -50,6 +58,8 @@ class Diagnostics(BaseModel):
     seasonality_active: bool
     fit_window_hours: float
     cone_model: str
+    seasonality_by_series: dict[str, bool] = {}
+    history: list[HistoryItem] = []
 
 
 class ForecastResponse(BaseModel):
